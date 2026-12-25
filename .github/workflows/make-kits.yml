@@ -1,0 +1,70 @@
+# Makes the kits from the LLVM releases and tries each one on the system it is for. Nothing is released from here by itself.
+name: make kits
+on: { push: { branches: [main], paths: ['.github/**', '*.sh', '*.py'] }, workflow_dispatch: {} }
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+env: { BASE: 'https://github.com/llvm/llvm-project/releases/download' }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: { V: 23.1.7 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take clang and lld out of LLVM's package
+        run: |
+          mkdir -p kit x; curl -fsSL --retry 3 -o p.tar.zst "$BASE/llvmorg-$V/clang+llvm-$V-x86_64-pc-windows-msvc.tar.zst"
+          zstd -dc --long=31 p.tar.zst | tar -xf - -C x --wildcards '*/bin/clang.exe' '*/bin/lld.exe'
+          mv x/*/bin/clang.exe x/*/bin/lld.exe kit/; sha256sum kit/* | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Try it
+        run: |
+          MSYS2_ARG_CONV_EXCL='*' sh check.sh kit w .exe 2>&1 | tee r.txt; python load.py "$(cygpath -wa w/t.dll)" 2>&1 | tee -a r.txt
+          cat r.txt >> "$GITHUB_STEP_SUMMARY"; ! grep -q FAIL r.txt; [ "$(grep -c '^ok' r.txt)" = 6 ]
+      - name: Pack
+        run: cp LICENSE.TXT kit/; mkdir out; cd kit; 7z a -tzip -mx=9 "../out/phoenix-fast-kit-windows-x64-llvm-$V.zip" clang.exe lld.exe LICENSE.TXT; cd ../out; sha256sum *; ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: kit-windows, path: out }
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { V: 18.1.8 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take clang and lld out of LLVM's package
+        run: |
+          mkdir -p kit x; curl -fsSL --retry 3 "$BASE/llvmorg-$V/clang+llvm-$V-x86_64-linux-gnu-ubuntu-18.04.tar.xz" | tar -xJ -C x --wildcards '*/bin/clang-18' '*/bin/lld'
+          mv x/*/bin/clang-18 kit/clang; mv x/*/bin/lld kit/lld; ls -l kit; strip kit/clang kit/lld; ls -l kit
+          { sha256sum kit/*; for f in clang lld; do echo "$f needs:"; objdump -p kit/$f | grep NEEDED; objdump -T kit/$f | grep -oE 'GLIBC(XX)?_[0-9.]+' | sort -uV | tail -2; done; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Try it on Ubuntu 20.04 (what Mint 20 is made from), nothing added
+        run: |
+          docker run --rm -v "$PWD:/k" -w /k ubuntu:20.04 sh -c 'sh check.sh kit w; ldd kit/clang kit/lld | grep "not found"' 2>&1 | tee r.txt; python3 load.py "$PWD/w/t.so" 2>&1 | tee -a r.txt
+          cat r.txt >> "$GITHUB_STEP_SUMMARY"; ! grep -qE 'FAIL|not found' r.txt; [ "$(grep -c '^ok' r.txt)" = 6 ]
+      - name: Pack
+        run: cp LICENSE.TXT kit/; mkdir out; cd kit; zip -9 "../out/phoenix-fast-kit-linux-x64-llvm-$V.zip" clang lld LICENSE.TXT; cd ../out; sha256sum *; ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: kit-linux, path: out }
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-15, cpu: apple-silicon, V: 18.1.8, pack: clang+llvm-18.1.8-arm64-apple-macos11.tar.xz, clang: clang-18 }
+          - { on: macos-15-intel, cpu: intel, V: 19.1.7, pack: LLVM-19.1.7-macOS-X64.tar.xz, clang: clang-19 }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 45
+    env: { V: '${{ matrix.V }}', CPU: '${{ matrix.cpu }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take clang and lld out of LLVM's package
+        run: |
+          mkdir -p kit x; curl -fsSL --retry 3 -o p.tar.xz "$BASE/llvmorg-$V/${{ matrix.pack }}"; tar -xf p.tar.xz -C x '*/bin/${{ matrix.clang }}' '*/bin/lld'
+          mv x/*/bin/${{ matrix.clang }} kit/clang; mv x/*/bin/lld kit/lld; ls -l kit; strip -x kit/clang kit/lld; codesign -f -s - kit/clang kit/lld; ls -l kit
+          { shasum -a 256 kit/*; for f in clang lld; do echo "$f:"; otool -l kit/$f | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN' | grep -E 'minos|version|sdk'; otool -L kit/$f | tail -n +2; done; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Try it
+        run: |
+          sh check.sh kit w 2>&1 | tee r.txt; [ "$CPU" = intel ] && b=intel || b=apple; python3 load.py "$PWD/w/t-$b.bundle" 2>&1 | tee -a r.txt
+          cat r.txt >> "$GITHUB_STEP_SUMMARY"; ! grep -q FAIL r.txt; [ "$(grep -c '^ok' r.txt)" = 6 ]
+      - name: Pack
+        run: cp LICENSE.TXT kit/; mkdir out; cd kit; zip -9 "../out/phoenix-fast-kit-mac-$CPU-llvm-$V.zip" clang lld LICENSE.TXT; cd ../out; shasum -a 256 *; ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: 'kit-mac-${{ matrix.cpu }}', path: out }
