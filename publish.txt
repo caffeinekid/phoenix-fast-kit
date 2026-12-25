@@ -1,1 +1,1 @@
-51855986411 kit-windows
+51855986411 kit-linux kit-mac-intel
