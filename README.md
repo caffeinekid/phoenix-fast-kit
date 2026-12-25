@@ -17,13 +17,16 @@ One kit builds for Windows, Linux, the Mac and the web.
 |---|---|
 | `phoenix-fast-kit-windows-x64-llvm-23.1.7.zip` | Phoenix on 64-bit Windows |
 
+Linux and Mac kits are on their way.
+
 ## What is in it
 
-`clang` (the C compiler) and `lld` (the linker), unchanged, from the LLVM Project's own release:
+`clang` (the C compiler) and `lld` (the linker), unchanged, from the LLVM Project's release:
 https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7
 
-SHA-256 of the Windows zip:
-`dbf98a5ef3a89784d499555df1795f48e54f098277a36e724664e13a134319a0`
+The Windows files are LLVM's own, taken out of its package. LLVM's Linux and Mac programs need newer or extra things on the
+computer, so those kits are built from LLVM's source instead (`build.sh`). Every kit is tried before it is put here: `check.sh`
+compiles for all the systems, and `load.py` runs the result. The Releases page shows each file's SHA-256, and Phoenix checks it.
 
 ## Licence
 

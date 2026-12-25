@@ -1,0 +1,15 @@
+# Puts kits that "make kits" made and tried into the release: publish.txt names the run and the kits. A file already there is never replaced.
+name: publish
+on: { push: { branches: [main], paths: ['publish.txt'] } }
+permissions: { contents: write, actions: read }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', T: llvm-23.1.7 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e; read -r run kits < publish.txt
+          gh release view $T > /dev/null 2>&1 || gh release create $T --target main --title "Compiler kit, LLVM 23.1.7" --notes "clang and lld 23.1.7 with LLVM's licence, for Phoenix BASIC's Fast Functions. Pick the one for the computer you work on: it builds for every system."
+          for k in $kits; do gh run download $run -n $k -D $k; (cd $k; unzip -tq *.zip; sha256sum *.zip); gh release upload $T $k/*.zip; done

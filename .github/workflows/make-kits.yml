@@ -1,6 +1,6 @@
 # Makes the kits (Windows: from LLVM's own package; Linux and the Mac: built from LLVM's source) and tries each one on the system it is for. Nothing is released from here by itself.
 name: make kits
-on: { push: { branches: [main], paths: ['.github/**', '*.sh', '*.py'] }, workflow_dispatch: {} }
+on: { push: { branches: [main], paths: ['build.sh', 'check.sh', 'load.py'] }, workflow_dispatch: {} }
 permissions: { contents: read }
 defaults: { run: { shell: bash } }
 env: { V: 23.1.7, BASE: 'https://github.com/llvm/llvm-project/releases/download' }
