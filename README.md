@@ -18,8 +18,7 @@ One kit builds for Windows, Linux, the Mac and the web.
 | `phoenix-fast-kit-windows-x64-llvm-23.1.7.zip` | Phoenix on 64-bit Windows |
 | `phoenix-fast-kit-linux-x64-llvm-23.1.7.zip` | Phoenix on 64-bit Linux with glibc 2.29 or newer (Ubuntu 20.04, Mint 20, Debian 11 and later) |
 | `phoenix-fast-kit-mac-intel-llvm-23.1.7.zip` | Phoenix on an Intel Mac, macOS 10.13 or newer. Unzip it into `Phoenix BASIC/compiler` in your home folder |
-
-A kit for Apple silicon Macs is on its way.
+| `phoenix-fast-kit-mac-apple-silicon-llvm-23.1.7.zip` | Phoenix on an Apple silicon Mac, macOS 11 or newer. It goes in the same folder |
 
 ## What is in it
 
